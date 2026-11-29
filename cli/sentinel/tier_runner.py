@@ -995,6 +995,7 @@ def _write_tier_config(tier: dict, ollama_url: str, project_root: Path) -> str |
     # Build ralph.config.yaml models section
     # ralph-tiers.json format: "artisan": "openai/gpt-4.1-mini"
     # ralph.config.yaml format: artisan: { provider: "openai", model: "gpt-4.1-mini" }
+    think = tier.get("think") or {}
     yaml_models = {}
     for role, model_str in models_raw.items():
         if "/" in model_str:
@@ -1005,6 +1006,8 @@ def _write_tier_config(tier: dict, ollama_url: str, project_root: Path) -> str |
         entry = {"provider": provider, "model": model_name}
         if provider == "ollama":
             entry["baseUrl"] = ollama_url
+        if isinstance(think.get(role), bool):
+            entry["think"] = think[role]
         yaml_models[role] = entry
 
     config_path = project_root / "ralph.config.yaml"
@@ -1014,9 +1017,12 @@ def _write_tier_config(tier: dict, ollama_url: str, project_root: Path) -> str |
         for role, entry in yaml_models.items():
             lines.append(f"  {role}:")
             for k, v in entry.items():
-                lines.append(
-                    f"    {k}: '{v}'" if isinstance(v, str) else f"    {k}: {v}"
-                )
+                if isinstance(v, bool):
+                    lines.append(f"    {k}: {'true' if v else 'false'}")
+                else:
+                    lines.append(
+                        f"    {k}: '{v}'" if isinstance(v, str) else f"    {k}: {v}"
+                    )
 
         config_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
         return str(config_path)

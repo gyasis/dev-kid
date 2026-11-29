@@ -1,43 +1,79 @@
 {
+  "_comment": "Escalation ladder: free local (Mac, via the Atelier governor) -> Ollama Cloud subscription -> Claude handoff -> one paid API tier behind a marker. Each model runs first with thinking off, then once more with the artisan thinking. Librarian and critic never think: gathering context and reviewing need no reasoning budget. Models come from ~/.config/ollama-cloud/{local-models,models}.json.",
   "tiers": [
     {
-      "name": "all-local",
+      "name": "local-fast",
       "mode": "full",
       "maxIterations": 5,
       "models": {
-        "artisan": "ollama/qwen3-coder:30b",
-        "librarian": "ollama/gemma3:27b",
-        "critic": "ollama/deepseek-r1:32b"
+        "artisan": "ollama/ornith-1.5-35b:latest",
+        "librarian": "ollama/ornith-1.5-35b:latest",
+        "critic": "ollama/ornith-1.5-35b:latest"
+      },
+      "think": {
+        "artisan": false,
+        "librarian": false,
+        "critic": false
       }
     },
     {
-      "name": "local-plus-gemini-lib",
+      "name": "local-think",
       "mode": "full",
-      "maxIterations": 5,
+      "maxIterations": 4,
       "models": {
-        "artisan": "ollama/qwen3-coder:30b",
-        "librarian": "google/gemini-2.5-flash",
-        "critic": "ollama/deepseek-r1:32b"
+        "artisan": "ollama/ornith-1.5-35b:latest",
+        "librarian": "ollama/ornith-1.5-35b:latest",
+        "critic": "ollama/ornith-1.5-35b:latest"
+      },
+      "think": {
+        "artisan": true,
+        "librarian": false,
+        "critic": false
       }
     },
     {
-      "name": "groq-fast-free",
+      "name": "cloud-mid",
       "mode": "full",
       "maxIterations": 5,
       "models": {
-        "artisan": "groq/llama-3.3-70b-versatile",
-        "librarian": "groq/llama-3.1-8b-instant",
-        "critic": "groq/llama-3.3-70b-versatile"
+        "artisan": "ollama/kimi-k2.7-code:cloud",
+        "librarian": "ollama/kimi-k2.7-code:cloud",
+        "critic": "ollama/kimi-k2.7-code:cloud"
+      },
+      "think": {
+        "artisan": false,
+        "librarian": false,
+        "critic": false
       }
     },
     {
-      "name": "cerebras-fast-free",
+      "name": "cloud-mid-think",
       "mode": "full",
-      "maxIterations": 5,
+      "maxIterations": 4,
       "models": {
-        "artisan": "cerebras/llama-3.3-70b",
-        "librarian": "cerebras/llama-3.1-8b",
-        "critic": "cerebras/llama-3.3-70b"
+        "artisan": "ollama/kimi-k2.7-code:cloud",
+        "librarian": "ollama/kimi-k2.7-code:cloud",
+        "critic": "ollama/kimi-k2.7-code:cloud"
+      },
+      "think": {
+        "artisan": true,
+        "librarian": false,
+        "critic": false
+      }
+    },
+    {
+      "name": "cloud-top",
+      "mode": "full",
+      "maxIterations": 4,
+      "models": {
+        "artisan": "ollama/kimi-k3:cloud",
+        "librarian": "ollama/kimi-k3:cloud",
+        "critic": "ollama/kimi-k3:cloud"
+      },
+      "think": {
+        "artisan": true,
+        "librarian": false,
+        "critic": false
       }
     },
     {
@@ -54,65 +90,14 @@
       }
     },
     {
-      "name": "openai-artisan-local-critic",
-      "mode": "full",
-      "maxIterations": 5,
-      "models": {
-        "artisan": "openai/gpt-4o-mini",
-        "librarian": "google/gemini-2.5-flash",
-        "critic": "ollama/deepseek-r1:32b"
-      }
-    },
-    {
-      "name": "mixed-budget",
-      "mode": "full",
-      "maxIterations": 5,
-      "models": {
-        "artisan": "openai/gpt-4o-mini",
-        "librarian": "google/gemini-2.5-flash",
-        "critic": "google/gemini-2.5-pro"
-      }
-    },
-    {
-      "name": "mixed-mid",
-      "mode": "full",
-      "maxIterations": 6,
-      "models": {
-        "artisan": "openai/gpt-4.1-mini",
-        "librarian": "google/gemini-2.5-flash",
-        "critic": "google/gemini-2.5-pro"
-      }
-    },
-    {
-      "name": "mixed-reasoning",
-      "mode": "full",
-      "maxIterations": 6,
-      "models": {
-        "artisan": "openai/o4-mini",
-        "librarian": "google/gemini-2.5-flash",
-        "critic": "openai/o4-mini"
-      }
-    },
-    {
-      "name": "openai-heavy",
-      "mode": "full",
-      "maxIterations": 5,
-      "requires_marker": "allow-heavy",
-      "models": {
-        "artisan": "openai/gpt-5-codex",
-        "librarian": "google/gemini-2.5-flash",
-        "critic": "openai/o4-mini"
-      }
-    },
-    {
-      "name": "openai-max",
+      "name": "openai-mini",
       "mode": "full",
       "maxIterations": 3,
-      "requires_marker": "allow-max",
+      "requires_marker": "allow-paid",
       "models": {
-        "artisan": "openai/gpt-5.2",
-        "librarian": "openai/gpt-5-chat",
-        "critic": "openai/o4-mini"
+        "artisan": "openai/gpt-5.4-mini",
+        "librarian": "openai/gpt-5.4-mini",
+        "critic": "openai/gpt-5.4-mini"
       }
     }
   ],
