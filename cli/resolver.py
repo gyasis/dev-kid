@@ -68,12 +68,12 @@ def _candidates(branch: str) -> List[Tuple[Path, str]]:
                 Path(f".specify/specs/{fd}/tasks.md"),
             ):
                 out.append((c, f".specify/feature.json → {fd}"))
-    # 3 & 4. branch-matched speckit layouts
+    # 3 & 4. branch-matched Spec Kit layouts: specs/ (current) before .specify/specs/ (older)
     if branch:
+        out.append((Path(f"specs/{branch}/tasks.md"), f"branch match (specs/{branch})"))
         out.append(
             (Path(f".specify/specs/{branch}/tasks.md"), f"branch match (.specify/specs/{branch})")
         )
-        out.append((Path(f"specs/{branch}/tasks.md"), f"branch match (specs/{branch})"))
     # 5. specs/*/tasks.md — most-recently-modified
     specs = Path("specs")
     if specs.is_dir():
@@ -148,7 +148,7 @@ def resolve_tasks_file(
       1. explicit (--tasks-file)
       2. DK_TASKS_FILE env var
       3. .dk/context.json locked pointer   (only when prefer_context)
-      4. .dk/tasks.md → .specify chain → specs/{branch} → specs/* → root tasks.md
+      4. .dk/tasks.md → .specify/feature.json → specs/{branch} → .specify/specs/{branch} → specs/* → root tasks.md
 
     `prefer_context=True` (components: execute/sentinel/watchdog) reuses the path
     orchestrate locked, so everyone agrees within a run. orchestrate itself calls
