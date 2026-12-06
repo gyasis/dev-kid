@@ -292,7 +292,6 @@ cat > .git/hooks/post-checkout << 'EOF'
 # Auto-symlinks tasks.md and constitution to speckit locations
 
 BRANCH=$(git branch --show-current)
-SPEC_TASKS=".specify/specs/${BRANCH}/tasks.md"
 SPEC_CONSTITUTION=".specify/memory/constitution.md"
 MEMORY_BANK_CONSTITUTION="memory-bank/shared/.constitution.md"
 
@@ -307,47 +306,58 @@ if [ "${DEVKID_NO_AUTOSYMLINK:-}" = "1" ] || [ -f ".dk/no-autosymlink" ] || [ -f
 else
 
 # ===== TASKS SYMLINKING =====
+# Find the branch's tasks file in the same order as cli/resolver.py:
+#   1. .specify/feature.json "feature_directory" (Spec Kit's own pointer)
+#   2. specs/<branch>/tasks.md            (current Spec Kit layout)
+#   3. .specify/specs/<branch>/tasks.md   (older layout)
+SPEC_TASKS=""
+if [ -f ".specify/feature.json" ]; then
+    FEATURE_DIR=$(python3 -c "
+import json
+try:
+    d = json.load(open('.specify/feature.json'))
+    print(d.get('feature_directory') or d.get('name') or '')
+except Exception:
+    print('')
+" 2>/dev/null)
+    if [ -n "$FEATURE_DIR" ]; then
+        for candidate in "$FEATURE_DIR/tasks.md" "specs/$FEATURE_DIR/tasks.md" ".specify/specs/$FEATURE_DIR/tasks.md"; do
+            if [ -f "$candidate" ]; then SPEC_TASKS="$candidate"; break; fi
+        done
+    fi
+fi
+if [ -z "$SPEC_TASKS" ] && [ -n "$BRANCH" ]; then
+    for candidate in "specs/${BRANCH}/tasks.md" ".specify/specs/${BRANCH}/tasks.md"; do
+        if [ -f "$candidate" ]; then SPEC_TASKS="$candidate"; break; fi
+    done
+fi
 
-# Backup existing tasks.md if it's a regular file with uncommitted changes
-if [ -f "tasks.md" ] && [ ! -L "tasks.md" ]; then
-    # Check if it has uncommitted changes
-    if ! git diff --quiet tasks.md 2>/dev/null; then
+if [ -z "$SPEC_TASKS" ]; then
+    # Nothing to link to: leave any existing tasks.md (link or file) untouched.
+    if [ -d "specs" ] || [ -d ".specify/specs" ]; then
+        echo "⚠️  No tasks.md found for branch $BRANCH (looked in .specify/feature.json, specs/$BRANCH/, .specify/specs/$BRANCH/)"
+        echo "   Leaving tasks.md as it is. Run /speckit.tasks to generate tasks for this feature."
+    fi
+elif [ -L "tasks.md" ] && [ "$(readlink tasks.md)" = "$SPEC_TASKS" ]; then
+    : # already linked to the right file
+elif [ ! -r "$SPEC_TASKS" ]; then
+    echo "   ❌ ERROR: $SPEC_TASKS exists but is not readable; leaving tasks.md as it is"
+else
+    # Back up a regular tasks.md that has uncommitted changes before replacing it.
+    if [ -f "tasks.md" ] && [ ! -L "tasks.md" ] && ! git diff --quiet tasks.md 2>/dev/null; then
         TIMESTAMP=$(date +%Y%m%d_%H%M%S)
         BACKUP_FILE=".claude/tasks.md.backup.$TIMESTAMP"
         mkdir -p .claude
         cp tasks.md "$BACKUP_FILE"
         echo "⚠️  Backed up uncommitted tasks.md → $BACKUP_FILE"
     fi
-fi
-
-# Remove existing tasks.md (symlink or regular file)
-if [ -L "tasks.md" ] || [ -f "tasks.md" ]; then
-    rm tasks.md
-fi
-
-# Create symlink to branch's spec tasks if it exists
-if [ -f "$SPEC_TASKS" ]; then
-    # Verify target is readable before creating symlink
-    if [ -r "$SPEC_TASKS" ]; then
+    rm -f tasks.md
+    ln -s "$SPEC_TASKS" tasks.md
+    if [ -r "tasks.md" ]; then
         echo "🔗 Linking tasks.md → $SPEC_TASKS"
-        ln -s "$SPEC_TASKS" tasks.md
-
-        # Verify symlink works
-        if [ -r "tasks.md" ]; then
-            echo "   ✅ Tasks loaded for branch: $BRANCH"
-        else
-            echo "   ❌ ERROR: Symlink created but target not readable"
-            rm tasks.md
-        fi
+        echo "   ✅ Tasks loaded for branch: $BRANCH"
     else
-        echo "   ❌ ERROR: $SPEC_TASKS exists but not readable"
-    fi
-else
-    # Check if .specify exists to provide helpful message
-    if [ -d ".specify/specs" ]; then
-        echo "⚠️  No tasks.md found for branch $BRANCH"
-        echo "   Expected: $SPEC_TASKS"
-        echo "   Run /speckit.tasks to generate tasks for this feature"
+        echo "   ❌ ERROR: Symlink created but target not readable"
     fi
 fi
 fi  # end auto-symlink off-switch guard

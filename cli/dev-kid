@@ -268,8 +268,8 @@ cmd_orchestrate() {
     #   0. Existing valid tasks.md symlink (HONOR user's explicit choice)
     #   1. ./.dk/tasks.md — lightweight mode marker (explicit opt-in, coexists with SpecKit)
     #   2. .specify/feature.json "feature_directory" / "name" (speckit canonical pointer)
-    #   3. .specify/specs/{branch}/tasks.md  (speckit branch convention)
-    #   4. specs/{branch}/tasks.md           (speckit without .specify prefix)
+    #   3. specs/{branch}/tasks.md           (current Spec Kit layout)
+    #   4. .specify/specs/{branch}/tasks.md  (older Spec Kit layout)
     #   5. specs/*/tasks.md — MOST-RECENTLY-MODIFIED (was: alphabetical-first, picked stale spec)
     #
     # Override flag: --force-symlink rebuilds the symlink from the chain regardless.
@@ -326,16 +326,16 @@ except Exception:
         fi
     fi
 
-    # 3. .specify/specs/{branch}/tasks.md  (speckit standard layout)
-    if [ -z "$FOUND" ] && [ -n "$BRANCH" ] && [ -f ".specify/specs/$BRANCH/tasks.md" ]; then
-        FOUND=".specify/specs/$BRANCH/tasks.md"
-        REASON="branch match (.specify/specs/$BRANCH)"
-    fi
-
-    # 4. specs/{branch}/tasks.md  (speckit without .specify prefix)
+    # 3. specs/{branch}/tasks.md  (current Spec Kit layout)
     if [ -z "$FOUND" ] && [ -n "$BRANCH" ] && [ -f "specs/$BRANCH/tasks.md" ]; then
         FOUND="specs/$BRANCH/tasks.md"
         REASON="branch match (specs/$BRANCH)"
+    fi
+
+    # 4. .specify/specs/{branch}/tasks.md  (older Spec Kit layout)
+    if [ -z "$FOUND" ] && [ -n "$BRANCH" ] && [ -f ".specify/specs/$BRANCH/tasks.md" ]; then
+        FOUND=".specify/specs/$BRANCH/tasks.md"
+        REASON="branch match (.specify/specs/$BRANCH)"
     fi
 
     # 5. specs/*/tasks.md — MOST-RECENTLY-MODIFIED (fix #7: was lexical-first)
