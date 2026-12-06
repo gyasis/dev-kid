@@ -667,7 +667,7 @@ sentinel:
   mode: auto             # or "human-gated" (pauses for approval on cascade)
   tier1:
     model: qwen3-coder:30b
-    ollama_url: http://192.168.0.159:11434
+    ollama_url: http://192.168.0.159:8799/llm/ollama   # Atelier governor; never raw :11434
     max_iterations: 5
   tier2:
     model: claude-sonnet-4-20250514
