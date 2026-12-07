@@ -6,6 +6,17 @@ All notable changes to dev-kid. Format roughly follows [Keep a Changelog](https:
 
 ## Unreleased
 
+### Added
+
+- **`dev-kid triage`** picks the Ralph tier a task starts at and prints JSON
+  `{category, verifiable, ctx_need, entry_tier, reason}`. A task with no test
+  command gets `entry_tier: null`, because the ladder needs a check to
+  escalate on. A task within `triage.small` (files and lines) starts at
+  `triage.small_tier`; a bigger one starts at `triage.large_tier`. The
+  tev1-router category goes into the output, but it does not move the tier.
+  Tier names, limits and the router URL live in the new `triage` block of
+  `ralph-tiers.json`.
+
 ### Fixed
 
 - **"Sentinel off" now really means off.** `sentinel-health`, the wave executor
