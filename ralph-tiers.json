@@ -105,5 +105,15 @@
     "auditDbPath": ".micro-agent/audit.db",
     "maxTotalCostUsd": 5.0,
     "maxTotalDurationMinutes": 30
+  },
+  "triage": {
+    "_comment": "task-triage (cli/sentinel/triage.py): a task with a test command starts at small_tier when it touches at most max_files files and max_lines lines, otherwise at large_tier. router_url gives the category, which is logged only.",
+    "router_url": "http://192.168.0.159:8786",
+    "small": {
+      "max_files": 5,
+      "max_lines": 2000
+    },
+    "small_tier": "local-fast",
+    "large_tier": "cloud-mid"
   }
 }

@@ -141,6 +141,7 @@ SENTINEL:
   sentinel-run --completed Run sentinel on checked [x] tasks only
   sentinel-status          Show sentinel run history (task, tier, result, cost)
   sentinel-health          Check provider connectivity (Ollama, API key, micro-agent CLI)
+  triage TEXT -t CMD -f F  Pick the Ralph tier a task starts at (JSON)
 
 SYSTEM:
   validate                 Validate system integrity
@@ -952,6 +953,10 @@ cmd_status() {
     echo ""
 }
 
+cmd_triage() {
+    python3 "$DEV_KID_ROOT/cli/sentinel/triage.py" "$@"
+}
+
 cmd_sentinel_status() {
     local project_root="${PROJECT_ROOT:-$(pwd)}"
     echo -e "${GREEN}🛡️  Sentinel Run History${NC}"
@@ -1246,6 +1251,7 @@ main() {
         sentinel-run)       cmd_sentinel_run "$@" ;;
         sentinel-status)    cmd_sentinel_status "$@" ;;
         sentinel-health)    cmd_sentinel_health "$@" ;;
+        triage)             cmd_triage "$@" ;;
         status)             cmd_status "$@" ;;
         validate)           cmd_validate "$@" ;;
         version|-v|--version) echo "dev-kid v$VERSION" ;;
