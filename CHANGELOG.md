@@ -16,6 +16,12 @@ All notable changes to dev-kid. Format roughly follows [Keep a Changelog](https:
   tev1-router category goes into the output, but it does not move the tier.
   Tier names, limits and the router URL live in the new `triage` block of
   `ralph-tiers.json`.
+- **The tiered sentinel starts each task at the tier that triage picks.** This
+  happens when `ralph-tiers.json` has a `triage` block and `sentinel.min_tier`
+  is empty. `run_tiered` runs triage on the objective, the test command and the
+  target files. It then skips the tiers below the one that triage picks. A set
+  `min_tier` still wins. If triage fails or picks no usable tier, the task
+  starts at the first tier. The log line `Entry tier: …` gives the reason.
 
 ### Fixed
 
