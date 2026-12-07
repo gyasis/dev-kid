@@ -692,7 +692,6 @@ class TierRunner:
                 "ma-loop", "run", target,
                 "-o", objective,
                 "-t", test_cmd,
-                "-f", "cargo",
                 "-i", str(max_iter),
                 "--no-adversarial",
             ]
