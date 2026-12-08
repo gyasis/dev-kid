@@ -297,6 +297,28 @@ class TierRunner:
         target_files: "list | None" = None,
         criterion: "str | None" = None,
     ) -> "TierResult":
+        """Run the tier ladder, then send one route record (see `_log_route`)."""
+        trace: dict = {"triage": None, "entry_tier": None, "entry_source": None,
+                       "tiers": [], "skipped": []}
+        started = time.time()
+        result = self._run_tiered(
+            objective, test_cmd, config, project_root, target_files, criterion, trace
+        )
+        if trace["entry_tier"] is not None:
+            _log_route(trace, result, objective, test_cmd, project_root,
+                       time.time() - started)
+        return result
+
+    def _run_tiered(
+        self,
+        objective: str,
+        test_cmd: str,
+        config: "SentinelConfig",
+        project_root: Path,
+        target_files: "list | None",
+        criterion: "str | None",
+        trace: dict,
+    ) -> "TierResult":
         """Run micro-agent through N-tier escalation ladder.
 
         Iterates through tiers defined in ralph-tiers.json, calling micro-agent
@@ -371,12 +393,17 @@ class TierRunner:
                     final_status="FAIL",
                 )
             tiers = tiers[start_idx:]
+            trace["entry_source"] = "min_tier"
         elif isinstance(tiers_data.get("triage"), dict):
-            start_idx, note = _pick_entry_tier(
+            start_idx, note, trace["triage"] = _pick_entry_tier(
                 tiers, tiers_path, objective, test_cmd, target_files or [], project_root
             )
             print(f"      🧭 Entry tier: {tiers[start_idx]['name']} ({note})")
             tiers = tiers[start_idx:]
+            trace["entry_source"] = "triage"
+        else:
+            trace["entry_source"] = "first"
+        trace["entry_tier"] = tiers[0]["name"]
 
         tier_names = [t["name"] for t in tiers]
         print(
@@ -418,10 +445,8 @@ class TierRunner:
         total_start = time.time()
         total_cost = 0.0
         last_result = None
-        skipped_tiers: list[tuple[str, str]] = (
-            []
-        )  # (tier_name, reason) — for end-of-run summary
-        tier_history: list[dict] = []  # Phase B: passed to handoff request if reached
+        skipped_tiers: list[tuple[str, str]] = trace["skipped"]  # (tier_name, reason)
+        tier_history: list[dict] = trace["tiers"]  # also passed to a handoff request
         recovery_done = False  # Goal-2: at most one cross-file recovery hop per run
 
         for tier_idx, tier in enumerate(tiers):
@@ -960,26 +985,86 @@ def _pick_entry_tier(
     test_cmd: str,
     target_files: list,
     project_root: Path,
-) -> tuple[int, str]:
-    """Index of the tier this task starts at, from the tiers file's `triage` block.
+) -> tuple[int, str, "dict | None"]:
+    """Index of the tier this task starts at, a note, and the triage result.
 
-    Any problem (invalid triage block, no tier chosen, tier missing from the ladder)
-    starts the task at the first tier, and the note says why.
+    The index comes from the tiers file's `triage` block. Any problem (invalid triage
+    block, no tier chosen, tier missing from the ladder) starts the task at the first
+    tier, and the note says why. The triage result is None when triage did not run.
     """
     from . import triage as _triage
 
     try:
         cfg = _triage.load_triage_config(tiers_path)
     except ValueError as exc:
-        return 0, f"triage block invalid, starting at the first tier: {exc}"
+        return 0, f"triage block invalid, starting at the first tier: {exc}", None
     result = _triage.triage(objective, test_cmd, target_files, cfg, project_root)
     entry = result["entry_tier"]
     if entry is None:
-        return 0, f"no entry tier, starting at the first tier: {result['reason']}"
+        return 0, f"no entry tier, starting at the first tier: {result['reason']}", result
     idx = next((i for i, t in enumerate(tiers) if t.get("name") == entry), None)
     if idx is None:
-        return 0, f"triage tier {entry!r} not in the ladder, starting at the first tier"
-    return idx, result["reason"]
+        return 0, f"triage tier {entry!r} not in the ladder, starting at the first tier", result
+    return idx, result["reason"], result
+
+
+ROUTE_LOG_TIMEOUT_SEC = 30  # one JSONL append by a local CLI
+
+
+def _log_route(
+    trace: dict,
+    result: "TierResult",
+    objective: str,
+    test_cmd: str,
+    project_root: Path,
+    duration_s: float,
+) -> "str | None":
+    """Send one route record for this run to `llm-snitch route-log`. Returns its id.
+
+    The record holds the triage result, the entry tier, every tier tried or skipped,
+    and the final outcome: the data that tunes the triage limits. A missing or
+    failing llm-snitch prints a warning; it never fails the run.
+    """
+    triage = trace.get("triage") or {}
+    payload = {
+        "source": "dev-kid",
+        "project": str(project_root),
+        "objective": objective[:500],
+        "test_cmd": test_cmd,
+        "category": triage.get("category"),
+        "ctx_need": triage.get("ctx_need"),
+        "triage_tier": triage.get("entry_tier"),
+        "entry_tier": trace.get("entry_tier"),
+        "entry_source": trace.get("entry_source"),
+        "tiers": trace.get("tiers", []),
+        "skipped": [{"tier": n, "reason": r} for n, r in trace.get("skipped", [])],
+        "outcome": result.final_status,
+        "final_tier": result.tier_name,
+        "cost_usd": result.cost_usd,
+        "duration_s": round(duration_s, 1),
+    }
+    exe = shutil.which("llm-snitch")
+    if not exe:
+        print("      ⚠️  Route not logged: llm-snitch is not on PATH")
+        return None
+    try:
+        proc = subprocess.run(
+            [exe, "route-log"],
+            input=json.dumps(payload, default=str),
+            capture_output=True,
+            text=True,
+            timeout=ROUTE_LOG_TIMEOUT_SEC,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        print(f"      ⚠️  Route not logged: {exc}")
+        return None
+    if proc.returncode != 0:
+        print(f"      ⚠️  Route not logged: {(proc.stderr or proc.stdout).strip()[:200]}")
+        return None
+    route_id = proc.stdout.strip()
+    print(f"      📒 Route logged: {route_id}")
+    return route_id
 
 
 def _extract_winning_tier(stdout: str) -> str:
