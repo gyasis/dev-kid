@@ -985,7 +985,7 @@ import sys, os, json
 sys.path.insert(0, '$DEV_KID_ROOT/cli')
 
 # Read config from dev-kid.yml
-ollama_url = 'http://localhost:11434'
+ollama_url = ''
 from sentinel_toggle import is_sentinel_enabled
 sentinel_enabled = is_sentinel_enabled('$project_root')
 tiers_file = ''
@@ -1012,7 +1012,7 @@ except Exception:
     pass
 
 print(f"  Sentinel enabled : {'yes' if sentinel_enabled else 'no  ← edit dev-kid.yml to change'}")
-print(f"  Ollama URL       : {ollama_url}")
+print(f"  Ollama URL       : {ollama_url or '(not set: local tiers skipped)'}")
 if tiers_file:
     print(f"  Tiers file       : {tiers_file}")
 if min_tier:

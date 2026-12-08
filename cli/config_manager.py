@@ -54,7 +54,7 @@ class ConfigSchema:
 
     # Sentinel: Legacy Tier 1 (local Ollama) — only used when tiers_file is empty
     sentinel_tier1_model: str = ""  # Set in dev-kid.yml, e.g. "qwen3-coder:30b"
-    sentinel_tier1_ollama_url: str = "http://localhost:11434"
+    sentinel_tier1_ollama_url: str = ""
     sentinel_tier1_max_iterations: int = 5
 
     # Sentinel: Legacy Tier 2 (cloud) — only used when tiers_file is empty
@@ -162,29 +162,31 @@ class ConfigSchema:
         radius = sentinel.get("change_radius", {})
         placeholder = sentinel.get("placeholder", {})
 
-        # ANTIPATTERN GUARD (added 2026-05-26 after a 45-min wasted run):
-        # `ollama_url` MUST be nested under `sentinel.tier1.ollama_url`. A
-        # mis-placed top-level `sentinel.ollama_url` is silently ignored and the
-        # runtime falls back to localhost:11434, skipping EVERY local ollama tier
-        # and escalating straight to paid/handoff. Warn loudly so the model
-        # setup is respected, not silently dropped.
+        # `ollama_url` belongs under `sentinel.tier1`. A top-level
+        # `sentinel.ollama_url` is ignored. With no URL, every local ollama tier
+        # is skipped and the ladder starts at the cloud tiers, so warn loudly.
         import sys as _sys
         if "ollama_url" in sentinel and "ollama_url" not in tier1:
             print(
                 "⚠️  dev-kid.yml: `sentinel.ollama_url` is IGNORED — the runtime reads "
-                "`sentinel.tier1.ollama_url`. Your ollama URL is being dropped and "
-                "will fall back to localhost:11434 (every local tier skipped). "
-                "Move it under a `tier1:` block.",
+                "`sentinel.tier1.ollama_url`. Move it under a `tier1:` block.",
                 file=_sys.stderr,
             )
-        _resolved_ollama = tier1.get("ollama_url", "http://localhost:11434")
-        if "localhost" in _resolved_ollama and sentinel.get("tiers_file"):
-            print(
-                f"⚠️  dev-kid.yml: tier1 ollama_url resolved to {_resolved_ollama} "
-                "but a tiers_file is set — if your ollama models live on a LAN/remote "
-                "host, local tiers will be SKIPPED. Set sentinel.tier1.ollama_url.",
-                file=_sys.stderr,
-            )
+        _resolved_ollama = tier1.get("ollama_url", "")
+        if sentinel.get("tiers_file"):
+            if not _resolved_ollama:
+                print(
+                    "⚠️  dev-kid.yml: sentinel.tier1.ollama_url is not set, so every "
+                    "local ollama tier is skipped. Set it to your ollama endpoint.",
+                    file=_sys.stderr,
+                )
+            elif "localhost" in _resolved_ollama:
+                print(
+                    f"⚠️  dev-kid.yml: tier1 ollama_url is {_resolved_ollama}. If your "
+                    "ollama models live on a LAN or remote host, local tiers will be "
+                    "SKIPPED. Set sentinel.tier1.ollama_url.",
+                    file=_sys.stderr,
+                )
 
         return cls(
             task_watchdog_minutes=task_orch.get("task_watchdog_minutes", 7),
@@ -212,7 +214,7 @@ class ConfigSchema:
             sentinel_max_total_cost_usd=sentinel.get("max_total_cost_usd", 5.0),
             sentinel_max_total_duration_min=sentinel.get("max_total_duration_min", 30),
             sentinel_tier1_model=tier1.get("model", "qwen3-coder:30b"),
-            sentinel_tier1_ollama_url=tier1.get("ollama_url", "http://localhost:11434"),
+            sentinel_tier1_ollama_url=tier1.get("ollama_url", ""),
             sentinel_tier1_max_iterations=tier1.get("max_iterations", 5),
             sentinel_tier2_model=tier2.get("model", "claude-sonnet-4-20250514"),
             sentinel_tier2_max_iterations=tier2.get("max_iterations", 10),
