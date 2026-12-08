@@ -362,6 +362,12 @@ class TierRunner:
                     final_status="FAIL",
                 )
             tiers = tiers[start_idx:]
+        elif isinstance(tiers_data.get("triage"), dict):
+            start_idx, note = _pick_entry_tier(
+                tiers, tiers_path, objective, test_cmd, target_files or [], project_root
+            )
+            print(f"      🧭 Entry tier: {tiers[start_idx]['name']} ({note})")
+            tiers = tiers[start_idx:]
 
         tier_names = [t["name"] for t in tiers]
         print(
@@ -934,6 +940,35 @@ class TierRunner:
         last_result.cost_usd = total_cost
         last_result.duration_sec = total_elapsed
         return last_result
+
+
+def _pick_entry_tier(
+    tiers: list,
+    tiers_path: Path,
+    objective: str,
+    test_cmd: str,
+    target_files: list,
+    project_root: Path,
+) -> tuple[int, str]:
+    """Index of the tier this task starts at, from the tiers file's `triage` block.
+
+    Any problem (invalid triage block, no tier chosen, tier missing from the ladder)
+    starts the task at the first tier, and the note says why.
+    """
+    from . import triage as _triage
+
+    try:
+        cfg = _triage.load_triage_config(tiers_path)
+    except ValueError as exc:
+        return 0, f"triage block invalid, starting at the first tier: {exc}"
+    result = _triage.triage(objective, test_cmd, target_files, cfg, project_root)
+    entry = result["entry_tier"]
+    if entry is None:
+        return 0, f"no entry tier, starting at the first tier: {result['reason']}"
+    idx = next((i for i, t in enumerate(tiers) if t.get("name") == entry), None)
+    if idx is None:
+        return 0, f"triage tier {entry!r} not in the ladder, starting at the first tier"
+    return idx, result["reason"]
 
 
 def _extract_winning_tier(stdout: str) -> str:
