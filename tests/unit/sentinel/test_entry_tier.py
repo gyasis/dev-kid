@@ -41,23 +41,23 @@ def _file(tmp_path, lines):
 
 
 def test_small_task_starts_at_small_tier(tmp_path):
-    idx, _ = trn._pick_entry_tier(TIERS, _tiers_file(tmp_path), "fix", "pytest", _file(tmp_path, 3), tmp_path)
+    idx, _, _ = trn._pick_entry_tier(TIERS, _tiers_file(tmp_path), "fix", "pytest", _file(tmp_path, 3), tmp_path)
     assert TIERS[idx]["name"] == "tier-b"
 
 
 def test_large_task_starts_at_large_tier(tmp_path):
-    idx, _ = trn._pick_entry_tier(TIERS, _tiers_file(tmp_path), "fix", "pytest", _file(tmp_path, 50), tmp_path)
+    idx, _, _ = trn._pick_entry_tier(TIERS, _tiers_file(tmp_path), "fix", "pytest", _file(tmp_path, 50), tmp_path)
     assert TIERS[idx]["name"] == "tier-c"
 
 
 def test_no_test_command_starts_at_first_tier(tmp_path):
-    idx, note = trn._pick_entry_tier(TIERS, _tiers_file(tmp_path), "fix", "", [], tmp_path)
+    idx, note, _ = trn._pick_entry_tier(TIERS, _tiers_file(tmp_path), "fix", "", [], tmp_path)
     assert idx == 0 and "no entry tier" in note
 
 
 def test_invalid_triage_block_starts_at_first_tier(tmp_path):
     bad = dict(TRIAGE, large_tier="missing")
-    idx, note = trn._pick_entry_tier(TIERS, _tiers_file(tmp_path, bad), "fix", "pytest", [], tmp_path)
+    idx, note, _ = trn._pick_entry_tier(TIERS, _tiers_file(tmp_path, bad), "fix", "pytest", [], tmp_path)
     assert idx == 0 and "invalid" in note
 
 
