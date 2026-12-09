@@ -22,6 +22,12 @@ All notable changes to dev-kid. Format roughly follows [Keep a Changelog](https:
   target files. It then skips the tiers below the one that triage picks. A set
   `min_tier` still wins. If triage fails or picks no usable tier, the task
   starts at the first tier. The log line `Entry tier: …` gives the reason.
+- **Each tiered run sends one route record to llm-snitch.** After the ladder
+  runs, `run_tiered` pipes one JSON record to `llm-snitch route-log`. The record
+  holds the triage result, the entry tier and how it was chosen, and each tier
+  that ran. It also holds the skipped tiers with reasons, and the final outcome. `llm-snitch routes`
+  then shows how often a task passed on its entry tier. If llm-snitch is missing
+  or fails, the run prints a warning and goes on.
 
 ### Fixed
 
