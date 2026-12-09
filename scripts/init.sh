@@ -171,7 +171,7 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     echo "   ✅ Sentinel enabled"
     echo ""
     if [ -t 0 ]; then
-        read -p "   Ollama URL for Tier 1 (local model) [http://localhost:11434, Enter to skip Tier 1]: " OLLAMA_URL
+        read -p "   Ollama URL for Tier 1 (local model) [Enter to skip Tier 1]: " OLLAMA_URL
     else
         OLLAMA_URL=""
     fi
@@ -191,7 +191,7 @@ sys.path.insert(0, '$DEV_KID_ROOT/cli')
 try:
     from sentinel.tier_runner import sentinel_health_check
     class _Cfg:
-        sentinel_tier1_ollama_url = '${OLLAMA_URL:-http://localhost:11434}'
+        sentinel_tier1_ollama_url = '${OLLAMA_URL}'
     health = sentinel_health_check(_Cfg())
     ok = True
     if not health['micro_agent_installed']:
@@ -201,7 +201,7 @@ try:
     if health['tier1_available']:
         print(f"   ✅ Tier 1 (Ollama): reachable at {health['tier1_url']}")
     else:
-        print(f"   ⚠️  Tier 1 (Ollama): not reachable at {health['tier1_url']}")
+        print(f"   ⚠️  Tier 1 (Ollama): not reachable at {health['tier1_url'] or '(no URL set)'}")
     if health['tier2_available']:
         print("   ✅ Tier 2 (Claude): ANTHROPIC_API_KEY found")
     else:

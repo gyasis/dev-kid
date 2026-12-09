@@ -25,6 +25,12 @@ All notable changes to dev-kid. Format roughly follows [Keep a Changelog](https:
 
 ### Fixed
 
+- **No silent fallback to `localhost:11434`.** When `sentinel.tier1.ollama_url`
+  is not set, the sentinel no longer sends local tiers to raw
+  `localhost:11434`. It skips every local ollama tier, and the log says that the
+  setting is missing. `sentinel-health` shows the URL as not set, and loading a
+  `dev-kid.yml` that has a tiers file but no URL prints a warning. `dev-kid init`
+  no longer offers `localhost:11434` as the default.
 - **"Sentinel off" now really means off.** `sentinel-health`, the wave executor
   and `cli/preflight.sh` all read one rule (`cli/sentinel_toggle.py`): the
   sentinel is on only when `dev-kid.yml` sets `sentinel.enabled` true. Before,

@@ -27,6 +27,11 @@ if TYPE_CHECKING:
     from . import SentinelConfig, TierResult
 
 
+OLLAMA_URL_UNSET = (
+    "sentinel.tier1.ollama_url is not set in dev-kid.yml, so local ollama tiers are skipped"
+)
+
+
 def sentinel_health_check(config) -> dict:
     """Check all sentinel providers and return health status.
 
@@ -61,9 +66,11 @@ def sentinel_health_check(config) -> dict:
         )
 
     # Check Ollama
-    ollama_url = getattr(config, "sentinel_tier1_ollama_url", "http://localhost:11434")
+    ollama_url = getattr(config, "sentinel_tier1_ollama_url", "") or ""
     tier1_available = check_ollama_available(ollama_url)
-    if not tier1_available:
+    if not ollama_url:
+        warnings.append(OLLAMA_URL_UNSET)
+    elif not tier1_available:
         warnings.append(f"Ollama not reachable at {ollama_url}")
 
     # Check provider API keys
@@ -260,6 +267,8 @@ def check_ollama_available(base_url: str) -> bool:
     Returns:
         True if the server responds with exit code 0, False otherwise.
     """
+    if not base_url:
+        return False
     try:
         result = subprocess.run(
             ["curl", "-sf", f"{base_url}/api/tags"],
@@ -590,9 +599,7 @@ class TierRunner:
             # Per-role provider-key validation — report exactly which role(s) need which
             # missing provider so the user knows why a tier was skipped.
             env = {**os.environ}
-            ollama_url = getattr(
-                config, "sentinel_tier1_ollama_url", "http://localhost:11434"
-            )
+            ollama_url = getattr(config, "sentinel_tier1_ollama_url", "") or ""
             roles_needing_ollama = [
                 r for r, m in models.items() if m and m.startswith("ollama/")
             ]
@@ -622,7 +629,11 @@ class TierRunner:
             skip_reason = None
             if roles_needing_ollama:
                 env["OLLAMA_BASE_URL"] = ollama_url
-                if not check_ollama_available(ollama_url):
+                if not ollama_url:
+                    skip_reason = (
+                        f"{OLLAMA_URL_UNSET} (needed for: {', '.join(roles_needing_ollama)})"
+                    )
+                elif not check_ollama_available(ollama_url):
                     skip_reason = (
                         f"Ollama not reachable at {ollama_url} "
                         f"(needed for: {', '.join(roles_needing_ollama)})"
